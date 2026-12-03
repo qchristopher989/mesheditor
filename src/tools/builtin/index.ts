@@ -52,3 +52,5 @@ export * from './CreateNodeGeometryTool';
 export * from './CreateNodeMaterialTool';
 export * from './BabylonMcpTool';
 
+
+export * from './SculptVoxelRemeshTool';
