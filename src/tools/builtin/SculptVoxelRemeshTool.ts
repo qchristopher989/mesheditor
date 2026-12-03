@@ -149,7 +149,6 @@ export class SculptVoxelRemeshTool extends AbstractTool {
       redo:()=>{if(!mesh.isDisposed()){restoreMeshSnapshot(mesh,after);context.service.updateStats();}}
     });
     context.service.updateStats();
-    context.service['events']?.onSceneModified?.();
     return JSON.stringify({success:true,mesh:mesh.name,method:'signed-distance voxel remesh',sourceTriangles:triCount,resultVertices:positions.length/3,resultTriangles:indices.length/3,resolution,voxelSamples:sampleCount,undoRedo:true});
   }
 }
