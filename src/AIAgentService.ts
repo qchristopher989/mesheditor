@@ -1411,6 +1411,12 @@ export class AIAgentService {
               promptText
             )
           );
+        case 'head-sculpting':
+          return /\\b(head|face|facial|portrait|bust|skull|cranium|jaw|chin|forehead|cheekbone|temple)\\b/i.test(promptText);
+        case 'facial-feature-sculpting':
+          return /\\b(face|facial|portrait|head|eye|eyes|eyelid|nose|nostril|mouth|lip|lips|ear|ears|brow)\\b/i.test(promptText);
+        case 'organic-sculpting-workflow':
+          return /\\b(sculpt|sculpting|organic|character|creature|figure|human|person|body|torso|limb|arm|leg|hand|foot|animal|bust|head|face|anatomy)\\b/i.test(promptText);
         case 'figure-sculptor':
           return (
             hasImages ||
