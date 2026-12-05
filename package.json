@@ -22,11 +22,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/peer2p/mesheditor.git"
+    "url": "https://github.com/qchristopher989/mesheditor.git"
   },
-  "homepage": "https://peer2p.github.io/mesheditor/",
+  "homepage": "https://qchristopher989.github.io/mesheditor/",
   "bugs": {
-    "url": "https://github.com/peer2p/mesheditor/issues"
+    "url": "https://github.com/qchristopher989/mesheditor/issues"
   },
   "files": [
     "dist-lib/esm",
