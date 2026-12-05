@@ -3,7 +3,8 @@ const path = require('path');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
 const CopyWebpackPlugin = require('copy-webpack-plugin');
 const { setupLocalAIBridgeRoutes } = require('./scripts/local-ai-bridge');
-require('./scripts/sync-skills');
+const { syncSkillsFile } = require('./scripts/sync-skills');
+syncSkillsFile();
 const { getAppMetadata } = require('./scripts/sync-templates');
 
 module.exports = (env, argv) => {
