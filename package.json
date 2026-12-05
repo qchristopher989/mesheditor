@@ -70,7 +70,9 @@
     "test:all": "vitest run && playwright test",
     "type-check": "tsc --noEmit",
     "clean": "rm -rf dist dist-lib dist-itch release",
-    "prepublishOnly": "npm run build:lib"
+    "prepublishOnly": "npm run build:lib",
+    "prebuild": "npm run sync:skills",
+    "prebuild:dev": "npm run sync:skills"
   },
   "keywords": [
     "babylonjs",
