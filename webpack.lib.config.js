@@ -1,7 +1,8 @@
 const path = require('path');
 const webpack = require('webpack');
 const CopyWebpackPlugin = require('copy-webpack-plugin');
-require('./scripts/sync-skills');
+const { syncSkillsFile } = require('./scripts/sync-skills');
+syncSkillsFile();
 require('./scripts/sync-styles');
 require('./scripts/sync-templates');
 
