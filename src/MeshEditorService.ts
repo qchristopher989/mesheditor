@@ -775,6 +775,8 @@ export class MeshEditorService {
     // Pointer Picking for Mesh Selection & Facet Editing
     let pointerDownPos = { x: 0, y: 0 };
     let touchDownClient = { x: 0, y: 0 };
+    let touchObjectRotateActive = false;
+    let touchObjectRotateTarget: TransformNode | null = null;
     const getTouchCanvasPoint = (evt: PointerEvent): { x: number; y: number } => {
       if (this.scene.pointerX !== 0 || this.scene.pointerY !== 0) {
         return { x: this.scene.pointerX, y: this.scene.pointerY };
@@ -836,8 +838,29 @@ export class MeshEditorService {
             this.touchLastPinchState = this.getTouchPinchState();
           } else {
             touchDownClient = { x: cx, y: cy };
-            this.touchTapEligible = !isGizmoHit;
-            const useTouchMarquee = this.touchDragMode === 'marquee' && !isGizmoHit && isMarqueeAllowed();
+            const picked = pick?.pickedMesh as Mesh | undefined;
+            const hitsSelection = !!picked && this.selectedNodes.some((node) =>
+              node === picked || (node as any).getChildMeshes?.().includes(picked)
+            );
+            touchObjectRotateActive =
+              !isGizmoHit &&
+              this.gizmoMode === 'rotate' &&
+              hitsSelection &&
+              this.selectedNodes.length > 0;
+            if (touchObjectRotateActive) {
+              touchObjectRotateTarget =
+                this.selectionProxyActive && this.selectionProxyNode
+                  ? this.selectionProxyNode
+                  : this.selectedNodes.length === 1
+                  ? this.selectedNodes[0]
+                  : null;
+              if (!touchObjectRotateTarget && this.selectedNodes.length > 1) {
+                touchObjectRotateActive = false;
+              }
+              if (touchObjectRotateActive) capturePreDrag();
+            }
+            this.touchTapEligible = !isGizmoHit && !touchObjectRotateActive;
+            const useTouchMarquee = this.touchDragMode === 'marquee' && !isGizmoHit && !hitsSelection && isMarqueeAllowed();
             if (useTouchMarquee) {
               this.isMarqueeCandidate = true;
               this.isMarqueeActive = false;
@@ -848,7 +871,13 @@ export class MeshEditorService {
               this.isMarqueeCandidate = false;
               this.isMarqueeActive = false;
               this.hideMarqueeVisual();
-              this.touchOrbitActive = !isGizmoHit && !this.voxelPainter?.isActive;
+              // Dragging a selected object in Rotate mode rotates that object; only empty
+              // viewport space starts camera orbit. Gizmo hits remain owned by Babylon.
+              this.touchOrbitActive =
+                !isGizmoHit &&
+                !touchObjectRotateActive &&
+                !(picked && hitsSelection) &&
+                !this.voxelPainter?.isActive;
             }
             this.touchLastSingleClient = { x: cx, y: cy };
             this.touchLastPinchState = null;
@@ -906,6 +935,16 @@ export class MeshEditorService {
             }
           } else if (this.activeTouchPointers.size === 1) {
             const touchDist = Math.hypot(cx - touchDownClient.x, cy - touchDownClient.y);
+            if (touchObjectRotateActive && touchObjectRotateTarget && !touchObjectRotateTarget.isDisposed()) {
+              const dx = cx - (this.touchLastSingleClient?.x ?? cx);
+              const dy = cy - (this.touchLastSingleClient?.y ?? cy);
+              touchObjectRotateTarget.rotation.y += dx * 0.01;
+              touchObjectRotateTarget.rotation.x += dy * 0.01;
+              touchObjectRotateTarget.computeWorldMatrix(true);
+              this.events.onSceneModified?.();
+              this.touchLastSingleClient = { x: cx, y: cy };
+              return;
+            }
             if (touchDist > 10) {
               this.touchTapEligible = false;
             }
@@ -999,6 +1038,15 @@ export class MeshEditorService {
           this.activeTouchPointers.delete(pid);
           if (this.activeTouchPointers.size < 2) {
             this.touchLastPinchState = null;
+          }
+          if (touchObjectRotateActive) {
+            touchObjectRotateActive = false;
+            touchObjectRotateTarget = null;
+            commitPostDrag('Rotate');
+            this.touchOrbitActive = false;
+            this.touchLastSingleClient = null;
+            this.touchTapEligible = false;
+            return;
           }
           const allowTouchTap = this.touchTapEligible && dist <= 10;
           const allowTouchMarquee = wasMarquee && this.touchDragMode === 'marquee' && dist > 8;
