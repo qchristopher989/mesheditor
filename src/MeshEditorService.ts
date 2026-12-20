@@ -5597,11 +5597,23 @@ export class MeshEditorService {
       this.events.onToast?.('Please select a mesh to apply Sub-D smoothing.', 'warning');
       return;
     }
+    // Bound synchronous subdivision before taking a potentially large undo snapshot.
+    // A triangle can produce six triangles per iteration in this implementation.
+    const clampedIterations = Math.min(3, Math.max(1, Math.round(iterations)));
+    const inputTriangles = Math.floor((mesh.getIndices()?.length || 0) / 3);
+    const projectedTriangles = inputTriangles * Math.pow(6, clampedIterations);
+    const touchDevice = typeof navigator !== 'undefined' &&
+      (navigator.maxTouchPoints > 0 || /iPad|iPhone|Android/i.test(navigator.userAgent));
+    const triangleBudget = touchDevice ? 12000 : 120000;
+    if (!Number.isFinite(projectedTriangles) || projectedTriangles > triangleBudget) {
+      const message = `Subdivision blocked: estimated ${projectedTriangles} triangles exceeds the ${triangleBudget} safety budget. Use a lower-density mesh or a lighter smoothing operation.`;
+      this.events.onToast?.(message, 'warning');
+      throw new Error(message);
+    }
     this.selectMesh(mesh);
 
     const faceIdBefore = this.selectedFaceId;
     const beforeSnap = captureMeshSurfaceSnapshot(mesh);
-    const clampedIterations = Math.min(3, Math.max(1, Math.round(iterations)));
     const result = subdivideCatmullClarkMesh(mesh, clampedIterations, true);
 
     if (this.selectedFaceId !== null) {
