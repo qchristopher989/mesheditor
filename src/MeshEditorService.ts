@@ -11,6 +11,7 @@ import {
   GizmoManager,
   HemisphericLight,
   HighlightLayer,
+  ImageProcessingConfiguration,
   InitializeCSG2Async,
   IsCSG2Ready,
   LinesMesh,
@@ -439,6 +440,20 @@ export class MeshEditorService {
 
     this.sunLight = new DirectionalLight('sunLight', new Vector3(-1, -2, 1), this.scene);
     this.sunLight.intensity = this.sceneParams.sunLight;
+
+    // Lightweight studio lighting: retain the editable scene materials and
+    // environment map; no shadow maps or additional render passes on tablets.
+    const fillLight = new DirectionalLight('editor_studio_fill', new Vector3(1, -0.5, 0.5), this.scene);
+    fillLight.diffuse = new Color3(0.72, 0.82, 1.0);
+    fillLight.intensity = 0.45;
+    const rimLight = new DirectionalLight('editor_studio_rim', new Vector3(0.5, -0.8, -1), this.scene);
+    rimLight.diffuse = new Color3(1.0, 0.9, 0.78);
+    rimLight.intensity = 0.55;
+    const imageProcessing = this.scene.imageProcessingConfiguration;
+    imageProcessing.toneMappingEnabled = true;
+    imageProcessing.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
+    imageProcessing.exposure = 1.0;
+    imageProcessing.contrast = 1.05;
 
     // Provide a procedural daytime IBL environment map so PBR glass, water, and metals show crisp reflections
     const hasGpuContext = Boolean((this.engine as any)?._gl || (this.engine as any)?._device);
