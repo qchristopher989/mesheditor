@@ -1,4 +1,4 @@
-import { Mesh, PBRMaterial, VertexBuffer, VertexData } from '@babylonjs/core';
+import { Mesh, PBRMaterial, Texture, VertexBuffer, VertexData } from '@babylonjs/core';
 import { AbstractTool } from '../AbstractTool';
 import { ToolExecutionContext } from '../ToolExecutionContext';
 
@@ -49,6 +49,7 @@ export class ShadingToSurfaceTool extends AbstractTool {
       const mat=mesh.material;
       if (!(mat instanceof PBRMaterial) || !mat.albedoTexture) throw new Error('Supply a height image or a PBR albedo texture');
       const tex=mat.albedoTexture;
+      if (!(tex instanceof Texture)) throw new Error('Automatic mode requires a standard 2D texture');
       if (tex.coordinatesIndex !== 0 || tex.uOffset || tex.vOffset || tex.uScale !== 1 || tex.vScale !== 1 || tex.wAng || tex.uAng || tex.vAng) throw new Error('Automatic mode requires untransformed UV0 texture');
       const size=tex.getSize(); w=size.width; h=size.height;
       if (!w || !h || w>4096 || h>4096) throw new Error('Texture dimensions must be 1..4096');
