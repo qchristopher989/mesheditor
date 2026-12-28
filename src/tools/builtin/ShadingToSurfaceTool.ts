@@ -35,7 +35,7 @@ export class ShadingToSurfaceTool extends AbstractTool {
     let pixels: Uint8ClampedArray | Uint8Array;
     let w: number, h: number;
     if (url) {
-      if (!/^data:image\\/(png|jpeg|webp);base64,/i.test(url) || url.length > 12000000) throw new Error('Supply a PNG/JPEG/WebP data URL under 12 MB');
+      if (!/^data:image\/(png|jpeg|webp);base64,/i.test(url) || url.length > 12000000) throw new Error('Supply a PNG/JPEG/WebP data URL under 12 MB');
       const img = new Image();
       await new Promise<void>((resolve,reject) => { img.onload=()=>resolve(); img.onerror=()=>reject(new Error('Cannot decode height image')); img.src=url; });
       w=img.width; h=img.height;
