@@ -14,6 +14,8 @@ export class ShadingToSurfaceTool extends AbstractTool {
       amplitude: { type: 'number', minimum: 0, description: 'Maximum absolute displacement in mesh-local units.' },
       neutral: { type: 'number', minimum: 0, maximum: 1, description: 'Height value representing no displacement (default 0.5).' },
       invert: { type: 'boolean' },
+      detailRadius: { type: 'number', minimum: 0, maximum: 64, description: 'Optional high-pass radius in texture pixels; 0 uses raw luminance. Removes broad color gradients, not semantic depth.' },
+      detailStrength: { type: 'number', minimum: 0, maximum: 2, description: 'Gain for high-pass detail, default 1.' },
       apply: { type: 'boolean', description: 'False computes displacement statistics only; true creates a new mesh.' },
       hideSource: { type: 'boolean', description: 'Hide original after creating copy (default true).' }
     },
@@ -63,15 +65,24 @@ export class ShadingToSurfaceTool extends AbstractTool {
       const tx=x-x0,ty=y-y0;
       return (lum(x0,y0)*(1-tx)+lum(x1,y0)*tx)*(1-ty)+(lum(x0,y1)*(1-tx)+lum(x1,y1)*tx)*ty;
     };
+    const radius=Number(args.detailRadius ?? 0), gain=Number(args.detailStrength ?? 1);
+    if (!Number.isFinite(radius) || radius<0 || radius>64 || !Number.isFinite(gain) || gain<0 || gain>2) throw new Error('Invalid detail filter settings');
     const out=Array.from(pos); let max=0, sum=0;
     for(let i=0;i<pos.length/3;i++){
-      const value=sample(uv[i*2],uv[i*2+1]);
+      const u=uv[i*2], v=uv[i*2+1];
+      let value=sample(u,v);
+      if (radius>0) {
+        const dx=radius/Math.max(1,w-1), dy=radius/Math.max(1,h-1);
+        let mean=0;
+        for (const [a,b] of [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]]) mean+=sample(u+a*dx,v+b*dy)/8;
+        value=Math.max(0,Math.min(1,neutral+(value-mean)*gain));
+      }
       const d=(value>=neutral ? (value-neutral)/Math.max(1e-8,1-neutral) : (value-neutral)/Math.max(1e-8,neutral))*amp*(args.invert?-1:1);
       const j=i*3, len=Math.hypot(norm[j],norm[j+1],norm[j+2])||1;
       for(let k=0;k<3;k++) out[j+k]+=norm[j+k]/len*d;
       max=Math.max(max,Math.abs(d)); sum+=d*d;
     }
-    const stats={vertices:pos.length/3,maxDisplacement:max,rmsDisplacement:Math.sqrt(sum/(pos.length/3)),uvConvention:'clamped UV0, image top = V1'};
+    const stats={detailRadius:radius,detailStrength:gain,vertices:pos.length/3,maxDisplacement:max,rmsDisplacement:Math.sqrt(sum/(pos.length/3)),uvConvention:'clamped UV0, image top = V1'};
     if(args.apply !== true) return JSON.stringify({status:'preview_stats',...stats});
     const copy=mesh.clone(mesh.name+'_surface',mesh.parent,true);
     if(!copy) throw new Error('Could not clone mesh');
