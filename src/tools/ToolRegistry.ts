@@ -1,6 +1,7 @@
 import { ToolExecutionContext } from './ToolExecutionContext';
 import { OpenAIToolDefinition, ToolInterface } from './ToolInterface';
 import {
+  ShadingToSurfaceTool,
   ApplyMaterialTool,
   AutoUVMappingTool,
   BooleanOperationTool,
@@ -158,6 +159,7 @@ export function createDefaultToolRegistry(): ToolRegistry {
     new CreateStairsTool(),
     new CreateRoofTool(),
     new CreateMaterialTool(),
+    new ShadingToSurfaceTool(),
     new ApplyMaterialTool(),
     new AutoUVMappingTool(),
     new TransformMeshTool(),
