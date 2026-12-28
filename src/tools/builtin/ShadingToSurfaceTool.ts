@@ -1,23 +1,23 @@
-import { Mesh, VertexBuffer, VertexData } from '@babylonjs/core';
+import { Mesh, PBRMaterial, VertexBuffer, VertexData } from '@babylonjs/core';
 import { AbstractTool } from '../AbstractTool';
 import { ToolExecutionContext } from '../ToolExecutionContext';
 
 /** Deterministic UV-space height-field displacement. Brightness is not depth. */
 export class ShadingToSurfaceTool extends AbstractTool {
   public readonly name = 'modeler_shading_to_surface';
-  public readonly description = 'Convert a supplied grayscale height image into real vertex displacement along existing normals using UV coordinates. White raises, black lowers around neutral. Preserves source mesh and material; creates a separate editable copy on apply. Not automatic semantic depth inference. Requires sufficient mesh density and a UV-aligned height map.';
+  public readonly description = 'Convert a supplied grayscale height image or PBR albedo luminance into real vertex displacement along existing normals using UV coordinates. White raises, black lowers around neutral. Preserves source mesh and material; creates a separate editable copy on apply. Not automatic semantic depth inference. Requires sufficient mesh density and a UV-aligned height map.';
   public readonly parameters = {
     type: 'object',
     properties: {
       meshName: { type: 'string' },
-      heightDataUrl: { type: 'string', description: 'PNG/JPEG data URL of UV-aligned grayscale height map, not a perspective reference sheet.' },
+      heightDataUrl: { type: 'string', description: 'Optional UV-aligned grayscale image data URL. If omitted, derive luminance from the mesh PBR albedo texture (heuristic, not true depth).' },
       amplitude: { type: 'number', minimum: 0, description: 'Maximum absolute displacement in mesh-local units.' },
       neutral: { type: 'number', minimum: 0, maximum: 1, description: 'Height value representing no displacement (default 0.5).' },
       invert: { type: 'boolean' },
       apply: { type: 'boolean', description: 'False computes displacement statistics only; true creates a new mesh.' },
       hideSource: { type: 'boolean', description: 'Hide original after creating copy (default true).' }
     },
-    required: ['meshName','heightDataUrl','amplitude']
+    required: ['meshName','amplitude']
   };
   public async execute(args: any, context: ToolExecutionContext): Promise<string> {
     const mesh = context.findMeshByNameOrId(String(args.meshName || ''));
@@ -32,15 +32,30 @@ export class ShadingToSurfaceTool extends AbstractTool {
     const neutral = args.neutral === undefined ? 0.5 : Number(args.neutral);
     if (!Number.isFinite(amp) || amp < 0 || !Number.isFinite(neutral) || neutral < 0 || neutral > 1) throw new Error('Invalid displacement settings');
     const url = String(args.heightDataUrl || '');
-    if (!/^data:image\/(png|jpeg|webp);base64,/i.test(url) || url.length > 12000000) throw new Error('Supply a PNG/JPEG/WebP data URL under 12 MB');
-    const img = new Image();
-    await new Promise<void>((resolve,reject) => { img.onload=()=>resolve(); img.onerror=()=>reject(new Error('Cannot decode height image')); img.src=url; });
-    if (!img.width || !img.height || img.width > 4096 || img.height > 4096) throw new Error('Height image dimensions must be 1..4096');
-    const canvas = document.createElement('canvas'); canvas.width=img.width; canvas.height=img.height;
-    const ctx=canvas.getContext('2d'); if (!ctx) throw new Error('Canvas unavailable');
-    ctx.drawImage(img,0,0);
-    const pixels=ctx.getImageData(0,0,img.width,img.height).data;
-    const w=img.width,h=img.height;
+    let pixels: Uint8ClampedArray | Uint8Array;
+    let w: number, h: number;
+    if (url) {
+      if (!/^data:image\\/(png|jpeg|webp);base64,/i.test(url) || url.length > 12000000) throw new Error('Supply a PNG/JPEG/WebP data URL under 12 MB');
+      const img = new Image();
+      await new Promise<void>((resolve,reject) => { img.onload=()=>resolve(); img.onerror=()=>reject(new Error('Cannot decode height image')); img.src=url; });
+      w=img.width; h=img.height;
+      if (!w || !h || w>4096 || h>4096) throw new Error('Height image dimensions must be 1..4096');
+      const canvas=document.createElement('canvas'); canvas.width=w; canvas.height=h;
+      const ctx=canvas.getContext('2d'); if (!ctx) throw new Error('Canvas unavailable');
+      ctx.drawImage(img,0,0); pixels=ctx.getImageData(0,0,w,h).data;
+    } else {
+      const mat=mesh.material;
+      if (!(mat instanceof PBRMaterial) || !mat.albedoTexture) throw new Error('Supply a height image or a PBR albedo texture');
+      const tex=mat.albedoTexture;
+      if (tex.coordinatesIndex !== 0 || tex.uOffset || tex.vOffset || tex.uScale !== 1 || tex.vScale !== 1 || tex.wAng || tex.uAng || tex.vAng) throw new Error('Automatic mode requires untransformed UV0 texture');
+      const size=tex.getSize(); w=size.width; h=size.height;
+      if (!w || !h || w>4096 || h>4096) throw new Error('Texture dimensions must be 1..4096');
+      const raw=await tex.readPixels();
+      if (!(raw instanceof Uint8Array) || raw.length !== w*h*4) throw new Error('Texture readback must be RGBA8');
+      // readPixels returns GPU rows bottom-to-top; convert to image top-to-bottom.
+      pixels=new Uint8Array(raw.length);
+      for(let y=0;y<h;y++) pixels.set(raw.subarray((h-1-y)*w*4,(h-y)*w*4),y*w*4);
+    }
     const sample=(u:number,v:number) => {
       const x=Math.max(0,Math.min(w-1,u*(w-1))), y=Math.max(0,Math.min(h-1,(1-v)*(h-1)));
       const x0=Math.floor(x),y0=Math.floor(y),x1=Math.min(w-1,x0+1),y1=Math.min(h-1,y0+1);
